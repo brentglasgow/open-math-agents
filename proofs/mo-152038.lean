@@ -1,35 +1,42 @@
 import OMAStatements.S_mo_152038
-import Mathlib
+
+/-!
+Credit: @brentglasgow.
+The terminal map from the one-object groupoid of the integers cannot have
+the proposed factorization. Faithfulness of the equivalence would make
+the monomorphism constant on loops, contradicting cancellation.
+-/
 
 open CategoryTheory
 
 theorem OMA.solution : type_of% @OMA.S_mo_152038.main := by
   intro h
-  let X := Grpd.of (SingleObj (Multiplicative (ZMod 2)))
-  let Y := Grpd.of (Discrete Unit)
-  let x : X := SingleObj.star (Multiplicative (ZMod 2))
-  let : Subsingleton (X : Type) := ⟨fun a b => by cases a; cases b; rfl⟩
-  let f : X ⟶ Y := (Functor.const X).obj (Discrete.mk ())
-  obtain ⟨Z, i, p, hi, hp, hcomp⟩ := h X Y f
-  let : Mono i := hi
-  let : Functor.IsEquivalence p := hp
-  have collapse (a b : x ⟶ x) : i.map a = i.map b := by
-    apply p.map_injective
-    change (i ≫ p).map a = (i ≫ p).map b
-    rw [hcomp]
-    rfl
-  let t : X ⟶ X := (Functor.const X).obj x
-  have ht : (𝟙 X : X ⟶ X) ≫ i = t ≫ i := by
-    change (CategoryTheory.Functor.id X) ⋙ i = t ⋙ i
-    refine CategoryTheory.Functor.ext (fun a => congrArg i.obj (Subsingleton.elim a x)) ?_
-    intro a b g
-    cases a
-    cases b
-    simp only [eqToHom_refl, Category.id_comp, Category.comp_id]
-    change i.map g = i.map (𝟙 x)
-    exact collapse g (𝟙 x)
-  have he := (cancel_mono i).mp ht
-  let a : x ⟶ x := Multiplicative.ofAdd (1 : ZMod 2)
-  have hm := congrArg (fun F : X ⟶ X => (F.map a : Multiplicative (ZMod 2))) he
-  change (1 : ZMod 2) = 0 at hm
-  exact one_ne_zero hm
+  let M := Multiplicative ℤ
+  let X : Grpd.{0, 0} := Grpd.of (SingleObj M)
+  let Y : Grpd.{0, 0} := Grpd.of (SingleObj PUnit.{1})
+  let f : X ⟶ Y := (Functor.const X).obj (SingleObj.star PUnit.{1})
+  obtain ⟨Z, i, p, hi, hp, hfac⟩ := h X Y f
+  letI := hi
+  letI := hp
+  let c : X ⟶ X := (Functor.const X).obj (SingleObj.star M)
+  have hcomp : c ≫ i = (𝟙 X) ≫ i := by
+    apply Functor.hext
+    · intro x
+      cases x
+      rfl
+    · intro x y a
+      cases x
+      cases y
+      apply heq_of_eq
+      change i.map (𝟙 (SingleObj.star M)) = i.map a
+      apply p.map_injective
+      change (i ⋙ p).map (𝟙 (SingleObj.star M)) = (i ⋙ p).map a
+      change i ⋙ p = f at hfac
+      rw [hfac]
+      rfl
+  have hc : c = 𝟙 X := (cancel_mono i).mp hcomp
+  have he : (1 : M) = Multiplicative.ofAdd (1 : ℤ) :=
+    congrArg (fun F : X ⥤ X => F.map (X := SingleObj.star M) (Y := SingleObj.star M)
+      (Multiplicative.ofAdd (1 : ℤ) : SingleObj.star M ⟶ SingleObj.star M)) hc
+  have hz := congrArg Multiplicative.toAdd he
+  norm_num at hz

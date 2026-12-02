@@ -1,57 +1,62 @@
 import OMAStatements.S_mo_136178
-import Mathlib
-universe u
+
+/-!
+# Rejects of injective modules
+Credit: @brentglasgow.
+
+A map from R into a module is determined by the image of 1. The forward
+implication separates a nonzero element of R/I by a map to E and extends
+that map across the injective hull embedding. Essentiality forces the
+ideal to annihilate the whole hull. The reverse implication uses the hull
+itself as the injective module.
+-/
+
 theorem OMA.solution : type_of% @OMA.S_mo_136178.main := by
-  intro R _ I _ H _ _ _ j hj hess
+  classical
+  intro R _ I _ H _ _ _ j hj hessential
   constructor
-  · rintro ⟨E, _, _, hE, hI⟩
-    letI : Module.Injective R E := hE
-    have hann : ∀ a : R, a ∈ I ↔ ∀ e : E, a • e = 0 := by
-      intro a
-      constructor
-      · intro ha e
-        exact (hI a).mp ha (LinearMap.toSpanSingleton R E e)
-      · intro ha
-        apply (hI a).mpr
-        intro f
-        have hf : f a = a • f 1 := by simpa using f.map_smul a (1 : R)
-        rw [hf]
-        exact ha (f 1)
-    have sep : ∀ x : H, (∀ g : H →ₗ[R] E, g x = 0) → x = 0 := by
-      intro x hx
-      by_contra hn
-      obtain ⟨b, q, hb, hq⟩ := hess x hn
-      obtain ⟨r, hr⟩ := Ideal.Quotient.mk_surjective q
-      have hrI : r ∈ I := by
-        apply (hann r).mpr
-        intro e
-        let f : (R ⧸ I) →ₗ[R] E := I.liftQ (LinearMap.toSpanSingleton R E e) (by
-          intro a ha
-          exact (hann a).mp ha e)
-        obtain ⟨g, hg⟩ := Module.Injective.out j hj f
-        have hz : f q = 0 := by
-          rw [← hg q, ← hb, map_smul, hx g, smul_zero]
-        rw [← hr] at hz
-        exact hz
-      have : q = 0 := by
-        rw [← hr]
-        exact Ideal.Quotient.eq_zero_iff_mem.mpr hrI
-      exact hq (by simp [this])
+  · rintro ⟨E, hEAdd, hEModule, hEInjective, hI⟩
+    letI := hEAdd
+    letI := hEModule
+    letI := hEInjective
+    have hann : ∀ a : R, a ∈ I → ∀ z : E, a • z = 0 := by
+      intro a ha z
+      simpa using (hI a).mp ha (LinearMap.toSpanSingleton R E z)
     intro a ha x
-    apply sep
-    intro g
-    rw [map_smul]
-    exact (hann a).mp ha (g x)
-  · intro h
+    by_contra hax
+    obtain ⟨r, q, hrq, hjq⟩ := hessential (a • x) hax
+    obtain ⟨b, hb⟩ := I.mkQ_surjective q
+    have hbI : b ∉ I := by
+      intro hbin
+      have hq : q = 0 := by
+        rw [← hb]
+        exact (Submodule.Quotient.mk_eq_zero I).mpr hbin
+      exact hjq (by simp [hq])
+    have hsep : ∃ f : R →ₗ[R] E, f b ≠ 0 := by
+      by_contra h
+      push_neg at h
+      exact hbI ((hI b).mpr h)
+    obtain ⟨f, hfb⟩ := hsep
+    have hkill : I ≤ LinearMap.ker f := by
+      intro c hc
+      exact (hI c).mp hc f
+    let fbar : (R ⧸ I) →ₗ[R] E := I.liftQ f hkill
+    have hfq : fbar q ≠ 0 := by
+      rw [← hb]
+      exact hfb
+    obtain ⟨g, hg⟩ := Module.Injective.out (R := R) (Q := E) j hj fbar
+    apply hfq
+    rw [← hg q, ← hrq, map_smul, map_smul, hann a ha, smul_zero]
+  · intro hann
     refine ⟨H, inferInstance, inferInstance, inferInstance, ?_⟩
     intro a
     constructor
     · intro ha f
-      have hf : f a = a • f 1 := by simpa using f.map_smul a (1 : R)
-      rw [hf]
-      exact h a ha (f 1)
-    · intro ha
-      have hz : j (Submodule.Quotient.mk a) = 0 := by
-        exact ha (j.comp I.mkQ)
-      have hz' : (Submodule.Quotient.mk a : R ⧸ I) = 0 := hj (by simpa using hz)
-      exact Ideal.Quotient.eq_zero_iff_mem.mp hz'
+      have heval : f a = a • f 1 := by
+        simpa using f.map_smul a (1 : R)
+      rw [heval]
+      exact hann a ha (f 1)
+    · intro h
+      apply (Submodule.Quotient.mk_eq_zero I).mp
+      apply hj
+      simpa only [LinearMap.comp_apply, Submodule.mkQ_apply, map_zero] using h (j.comp I.mkQ)
